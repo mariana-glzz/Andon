@@ -1,0 +1,279 @@
+/* =========================================================
+   Simulador Andon · dos líneas en paralelo
+   Mismo sistema visual que la página (paleta P5, superficies de vidrio).
+   El color solo aparece como señal Andon: verde, ámbar, rojo y azul.
+   ========================================================= */
+
+.sim { display: grid; gap: 16px; }
+.sim > * { min-width: 0; }
+
+/* Colores de señal disponibles para cualquier elemento con data-c */
+[data-c="green"] { --c: var(--verde); }
+[data-c="amber"] { --c: var(--ambar); }
+[data-c="red"]   { --c: var(--rojo); }
+[data-c="blue"]  { --c: var(--azul); }
+
+/* ----- Controles ----- */
+.sim-ctl {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
+  padding: 18px 22px; border-radius: var(--r);
+  background: var(--glass); box-shadow: inset 0 0 0 1px var(--line-p5);
+}
+.sim-ask { margin: 0; font-weight: 600; font-size: 17px; }
+.sim-types { position: relative; display: flex; flex-wrap: wrap; gap: 8px; border-radius: 999px; }
+.sim-types button {
+  --on: #fff;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px;
+  border: 0; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 15px; font-weight: 600; color: #fff;
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 70%, transparent);
+  transition: background .2s, opacity .2s, color .2s;
+}
+.sim-types button .i { width: 18px; height: 18px; color: color-mix(in srgb, var(--c) 75%, #fff); }
+.sim-types [data-type="calidad"]  { --c: var(--rojo); }
+.sim-types [data-type="material"] { --c: var(--ambar); --on: #1A1145; }
+.sim-types [data-type="maquina"]  { --c: var(--azul); }
+.sim-types button:hover:not(:disabled) { background: color-mix(in srgb, var(--c) 30%, transparent); }
+.sim-types button[aria-pressed="true"] { background: var(--c); color: var(--on); opacity: 1; }
+.sim-types button[aria-pressed="true"] .i { color: var(--on); }
+.sim-types button:disabled { cursor: default; }
+.sim-types button:disabled:not([aria-pressed="true"]) { opacity: .35; }
+.sim-note { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 auto; color: var(--ink-3); font-size: 12px; }
+.sim-note .i { width: 15px; height: 15px; }
+
+/* Indicador de siguiente acción */
+.cue::after {
+  content: ""; position: absolute; inset: -5px; border-radius: 999px; pointer-events: none;
+  border: 2px solid var(--cyan); animation: cue 1.4s infinite;
+}
+@keyframes cue { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.06); } }
+
+/* ----- Las dos líneas ----- */
+.lanes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.lane {
+  display: flex; flex-direction: column; gap: 16px; min-width: 0;
+  padding: 20px; border-radius: var(--r);
+  background: var(--glass); box-shadow: inset 0 0 0 1px var(--line-p5);
+  transition: box-shadow .3s;
+}
+.lane[data-line="stop"]   { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rojo) 65%, transparent); }
+.lane[data-line="defect"] { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rojo) 40%, transparent); }
+
+.lane-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.lane-name { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 19px; font-weight: 600; }
+.lane-name .i { width: 20px; height: 20px; }
+.lane[data-lane="con"] .lane-name .i { color: var(--cyan); }
+.lane[data-lane="sin"] .lane-name .i { color: #9AA3C7; }
+
+.lane-chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px;
+  background: rgba(255, 255, 255, .06); font-size: 13px; font-weight: 600; color: var(--ink-2);
+}
+.lane-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--verde); }
+.lane[data-line="stop"] .lane-chip, .lane[data-line="defect"] .lane-chip { color: #fff; background: color-mix(in srgb, var(--rojo) 22%, transparent); }
+.lane[data-line="stop"] .lane-chip i, .lane[data-line="defect"] .lane-chip i { background: var(--rojo); animation: pulse 1s infinite; }
+
+/* Banda transportadora: las piezas son neutras; solo se tiñen de rojo si salen con defecto */
+.conveyor {
+  position: relative; height: 34px; overflow: hidden; border-radius: 8px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 22px, rgba(255, 255, 255, .08) 22px 24px) 0 100% / 100% 3px no-repeat,
+    rgba(255, 255, 255, .04);
+}
+.unit {
+  position: absolute; top: 9px; left: -50px; width: 36px; height: 14px;
+  border-radius: 7px 10px 3px 3px; background: #8C93B5;
+  animation: travel 9s linear infinite; transition: background .3s;
+}
+.unit:nth-child(2) { animation-delay: -1.5s; }
+.unit:nth-child(3) { animation-delay: -3s; }
+.unit:nth-child(4) { animation-delay: -4.5s; }
+.unit:nth-child(5) { animation-delay: -6s; }
+.unit:nth-child(6) { animation-delay: -7.5s; }
+@keyframes travel { to { left: 100%; } }
+.lane[data-line="stop"] .unit, .sim.idle .unit { animation-play-state: paused; }
+.lane[data-line="defect"] .unit { background: var(--rojo); }
+
+/* Estaciones */
+.stations { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.station {
+  position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 8px;
+  min-width: 0; padding: 10px; border-radius: 10px;
+  background: rgba(255, 255, 255, .03); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+  transition: box-shadow .3s, background .3s;
+}
+.lamp-dot {
+  grid-row: span 2; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--c, transparent); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .14);
+  transition: background .3s, box-shadow .3s;
+}
+.st-key { color: var(--ink-3); font-size: 11px; }
+.st-name { grid-column: 2; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-state { grid-column: 1 / -1; min-height: 16px; font-size: 12px; font-weight: 600; color: var(--c); }
+
+/* Con Andon: la torreta de la estación afectada se enciende y parpadea */
+.lane[data-lane="con"] .station.hit {
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--c);
+}
+.lane[data-lane="con"] .station.hit .lamp-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent), 0 0 14px var(--c); }
+.lane[data-lane="con"][data-phase="alert"] .station.hit .lamp-dot { animation: pulse .8s infinite; }
+/* Sin Andon: no hay torreta; el problema existe pero no se ve */
+.lane[data-lane="sin"] .lamp-dot { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .16); }
+.lane[data-lane="sin"] .station.hit { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.lane[data-lane="sin"] .station.hit .st-state { color: var(--ink-3); }
+
+/* Mensaje de la línea */
+.lane-msg {
+  --mc: rgba(255, 255, 255, .12);
+  display: flex; align-items: center; gap: 16px;
+  padding: 14px 16px 12px; border-radius: 10px;
+  background: rgba(10, 14, 42, .55); box-shadow: inset 3px 0 0 var(--mc);
+}
+.lane[data-lane="con"][data-phase="alert"] .lane-msg,
+.lane[data-lane="con"][data-phase="travel"] .lane-msg { --mc: var(--c); }
+.lane[data-phase="done"] .lane-msg { --mc: var(--verde); }
+.lane[data-lane="sin"][data-phase="hidden"] .lane-msg { --mc: #5A618A; }
+.msg-body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.msg-t { flex: 1 1 100%; margin: 0; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+
+/* Reloj del supervisor: el canal por el que llega la alerta */
+.watch { flex: none; display: grid; justify-items: center; gap: 14px; margin: 0; }
+.watch figcaption { font-size: 10px; color: var(--ink-3); white-space: nowrap; }
+.w-face {
+  position: relative; width: 92px; height: 92px; padding: 8px;
+  display: grid; align-content: center; justify-items: center; gap: 2px; text-align: center;
+  border-radius: 24px; background: #05071A;
+  box-shadow: 0 0 0 3px #2A2F55, 0 0 0 4px rgba(255, 255, 255, .06);
+  transition: background .3s, box-shadow .3s;
+}
+.w-face::before, .w-face::after {
+  content: ""; position: absolute; left: 50%; width: 50px; height: 9px; transform: translateX(-50%);
+  background: #1C2046;
+}
+.w-face::before { top: -12px; border-radius: 6px 6px 0 0; }
+.w-face::after { bottom: -12px; border-radius: 0 0 6px 6px; }
+.w-time { font-size: 10px; color: var(--ink-3); }
+.w-title { font-size: 12px; line-height: 1.2; font-weight: 600; color: var(--ink-3); }
+.w-sub { min-height: 13px; font-size: 11px; font-weight: 600; color: var(--c, var(--ink-3)); }
+.watch[data-state="alert"] .w-face {
+  background: color-mix(in srgb, var(--c) 22%, #05071A);
+  box-shadow: 0 0 0 3px var(--c), 0 0 18px color-mix(in srgb, var(--c) 45%, transparent);
+  animation: buzz 2s infinite;
+}
+.watch[data-state="alert"] .w-title, .watch[data-state="travel"] .w-title { color: #fff; }
+.watch[data-state="travel"] .w-face { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 55%, transparent); }
+.watch[data-state="done"] .w-face { box-shadow: 0 0 0 3px color-mix(in srgb, var(--verde) 70%, transparent); }
+.watch[data-state="done"] .w-title { color: var(--verde); }
+.watch[data-state="done"] .w-sub { color: var(--ink-3); }
+/* Sin Andon: en lugar de un dispositivo, el supervisor caminando su ronda */
+.walker { flex: none; display: grid; justify-items: center; gap: 8px; width: 92px; margin: 0; }
+.walker figcaption { font-size: 10px; color: var(--ink-3); text-align: center; line-height: 1.3; }
+.wk-face {
+  display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%;
+  color: #9AA3C7; border: 1.5px dashed rgba(154, 163, 199, .45);
+  transition: color .3s, border-color .3s;
+}
+.wk-face .i { width: 28px; height: 28px; }
+.walker[data-state="hidden"] .wk-face .i { animation: stroll 1.6s ease-in-out infinite; }
+.walker[data-state="travel"] .wk-face { color: #fff; border-style: solid; border-color: rgba(255, 255, 255, .5); }
+.walker[data-state="done"] .wk-face { color: var(--verde); border-style: solid; border-color: color-mix(in srgb, var(--verde) 60%, transparent); }
+@keyframes stroll { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
+
+/* Vibra al llegar la alerta y cada 2 s mientras nadie la atiende */
+@keyframes buzz {
+  0%, 30%, 100% { transform: none; }
+  5% { transform: translateX(-3px) rotate(-3deg); }
+  10% { transform: translateX(3px) rotate(3deg); }
+  15% { transform: translateX(-2px) rotate(-2deg); }
+  20% { transform: translateX(2px) rotate(2deg); }
+}
+.lane:not([data-phase="idle"]) .msg-t { color: #fff; }
+
+.lane-act {
+  position: relative; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 15px; font-weight: 600; color: #fff; background: var(--grad);
+}
+.lane-act:hover { box-shadow: 0 0 0 1px rgba(34, 211, 238, .7); }
+.lane-prog { flex: 1 0 100%; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.lane-prog i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--violet2), var(--cyan)); }
+.lane[data-lane="sin"][data-phase="hidden"] .lane-prog i { background: #5A618A; }
+.lane-act[hidden], .lane-prog[hidden] { display: none; }
+
+/* Números de la línea */
+.lane-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: auto 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.lane-stats div { min-width: 0; }
+.lane-stats dt { font-size: 12px; color: var(--ink-3); }
+.lane-stats dd { margin: 2px 0 0; font-size: 26px; line-height: 1.15; font-weight: 600; color: #fff; }
+.lane[data-line="stop"] .v-lost, .lane[data-line="defect"] .v-lost { color: color-mix(in srgb, var(--rojo) 70%, #fff); }
+
+/* ----- Resultado ----- */
+.sim-result {
+  display: grid; gap: 20px; padding: clamp(20px, 3vw, 32px); border-radius: var(--r);
+  background: radial-gradient(90% 120% at 0% 0%, rgba(124, 58, 237, .22), transparent 60%), var(--glass);
+  box-shadow: inset 0 0 0 1px var(--line-hi);
+  animation: fadeIn .4s;
+}
+.sim-result[hidden] { display: none; }
+.sim-result { scroll-margin-top: calc(var(--nav-h) + 12px); }
+.sim-result:focus { outline: none; }
+.res-head { margin: 0; font-size: clamp(21px, 2.6vw, 28px); line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; }
+.res-head b { color: var(--cyan); font-weight: 600; }
+.res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 40px; }
+.res-col h3 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--ink-2); }
+.res-col h3 .mono { margin-left: 4px; color: var(--ink-3); }
+.res-row { display: grid; grid-template-columns: 84px 1fr 48px; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 14px; color: var(--ink-2); }
+.res-row b { text-align: right; color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+.res-bar { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, .06); overflow: hidden; }
+.res-bar i { display: block; height: 100%; width: 0; border-radius: inherit; transition: width .9s var(--ease); }
+.res-row.con .res-bar i { background: var(--verde); }
+.res-row.sin .res-bar i { background: #5A618A; }
+.res-note { margin: 0; font-size: 14px; color: var(--ink-2); max-width: 70ch; }
+.res-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* ----- Responsivo ----- */
+@media (max-width: 900px) {
+  .lanes { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .sim-ctl { padding: 14px; gap: 10px; }
+  .sim-ask { font-size: 16px; }
+  .sim-types { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; gap: 6px; }
+  .sim-types button { justify-content: center; padding: 0 6px; font-size: 14px; }
+  .sim-types button .i { display: none; }
+  .sim-types.cue::after { border-radius: 26px; }
+  .sim-note { margin-left: 0; }
+  .lane { padding: 14px; gap: 10px; }
+  .lane-name { font-size: 17px; }
+  .conveyor { height: 22px; }
+  .unit { top: 5px; width: 26px; height: 10px; }
+  .stations { gap: 6px; }
+  .station { grid-template-columns: auto 1fr; padding: 8px; gap: 4px 6px; }
+  .lamp-dot { grid-row: auto; width: 10px; height: 10px; }
+  .st-name { grid-column: 1 / -1; font-size: 11px; overflow: visible; text-overflow: clip; letter-spacing: -0.01em; }
+  .st-state { font-size: 11px; min-height: 14px; }
+  .msg-t { font-size: 14px; }
+  .lane-msg { gap: 12px; padding: 12px; }
+  .w-face { width: 76px; height: 76px; border-radius: 20px; padding: 6px; }
+  .w-face::before, .w-face::after { width: 40px; }
+  .w-title { font-size: 11px; }
+  .w-sub { font-size: 10px; }
+  .watch figcaption { font-size: 9px; }
+  .walker { width: 76px; }
+  .wk-face { width: 56px; height: 56px; }
+  .walker figcaption { font-size: 9px; }
+  .lane-stats { padding-top: 10px; }
+  .lane-stats dd { font-size: 20px; }
+  .res-grid { grid-template-columns: 1fr; }
+  .res-row { grid-template-columns: 76px 1fr 40px; }
+}
+@media (max-width: 360px) {
+  .stations { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* Movimiento reducido: banda estática con piezas repartidas */
+@media (prefers-reduced-motion: reduce) {
+  .unit:nth-child(1) { left: 4%; } .unit:nth-child(2) { left: 20%; } .unit:nth-child(3) { left: 36%; }
+  .unit:nth-child(4) { left: 52%; } .unit:nth-child(5) { left: 68%; } .unit:nth-child(6) { left: 84%; }
+}

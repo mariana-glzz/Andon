@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sistema Andon sin puntos ciegos | Jygasoft</title>
+  <meta name="description" content="Sistema Andon de Jygasoft: alerta visual en tiempo real para tu línea de producción. Detecta, avisa y registra cada problema con cuatro colores.">
+  <meta name="theme-color" content="#0A0E2A">
+
+  <link rel="preload" as="image" href="assets/img/hero-poster.webp" type="image/webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/simulador.css">
+  <script>
+    // JS activo + intro a pantalla completa (se omite si el usuario prefiere menos movimiento)
+    (function (d) {
+      d.classList.add('js');
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('intro');
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    })(document.documentElement);
+  </script>
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+
+  <!-- Íconos (sprite SVG) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></symbol>
+    <symbol id="i-material" viewBox="0 0 24 24"><path d="M3.5 7.5L12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="M3.5 7.5L12 11.5l8.5-4M12 11.5v9"/></symbol>
+    <symbol id="i-calidad" viewBox="0 0 24 24"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.2v.3"/></symbol>
+    <symbol id="i-maquina" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+    <symbol id="i-trace" viewBox="0 0 24 24"><circle cx="5" cy="5.5" r="2"/><circle cx="19" cy="18.5" r="2"/><path d="M7 5.5h7a3.5 3.5 0 010 7h-4a3.5 3.5 0 000 7h7"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20.5c.8-4 3.6-6 7-6s6.2 2 7 6"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M15 3.5a5 5 0 00-4.6 6.9L4 16.8v3.2h3.2l6.4-6.4A5 5 0 0020.5 9l-3 1-2.5-2.5 1-3z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3.5v5c0 5-3.5 8.3-8 9.5-4.5-1.2-8-4.5-8-9.5v-5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4"/></symbol>
+    <symbol id="i-car" viewBox="0 0 24 24"><path d="M3 16v-3l2-5h14l2 5v3z"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/><path d="M5 13h14"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
+    <symbol id="i-food" viewBox="0 0 24 24"><path d="M9 3h6v3l2 3v11a1 1 0 01-1 1H8a1 1 0 01-1-1V9l2-3z"/><path d="M7 12h10M7 16h10"/></symbol>
+    <symbol id="i-pill" viewBox="0 0 24 24"><path d="M10.5 4.5a4.6 4.6 0 016.5 0 4.6 4.6 0 010 6.5l-6.5 6.5a4.6 4.6 0 01-6.5 0 4.6 4.6 0 010-6.5z"/><path d="M7.3 7.8l6.5 6.5"/></symbol>
+    <symbol id="i-nut" viewBox="0 0 24 24"><path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z"/><circle cx="12" cy="12" r="3.2"/></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><path d="M2.5 6h11v10h-11zM13.5 10h4.5l3 3v3h-7.5"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-tap" viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 013 0V10m0 0V8.5a1.5 1.5 0 013 0V11m0-1a1.5 1.5 0 013 0v4.5a6 6 0 01-6 6h-1a6 6 0 01-5-2.7L4 15a1.5 1.5 0 012.4-1.8L9 15"/></symbol>
+  </svg>
+
+  <!-- Navegación -->
+  <header class="nav" id="nav">
+    <div class="nav-inner">
+      <nav aria-label="Principal">
+        <ul class="nav-links">
+          <li><a href="#como-funciona">Cómo funciona</a></li>
+          <li><a href="#que-es">Qué es</a></li>
+          <li><a href="#simulador">Simulador</a></li>
+          <li><a href="#costo">Dashboard</a></li>
+          <li><a href="#industrias">Industrias</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Portada -->
+  <section class="hero" id="inicio" aria-labelledby="hero-title">
+    <div class="hero-media" id="heroMedia">
+      <div class="stage" id="stage">
+        <video class="hero-video" id="heroVideo" autoplay muted loop playsinline preload="auto"
+               poster="assets/img/hero-poster.webp" aria-hidden="true" tabindex="-1">
+          <source src="assets/video/andon-demo.mp4" type="video/mp4">
+        </video>
+      </div>
+    </div>
+    <div class="hero-shade" aria-hidden="true"></div>
+
+    <div class="hero-content">
+      <p class="hero-kicker"><span class="brand-signal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Jygasoft · Sistema Andon</p>
+      <h1 id="hero-title">Sistema Andon</h1>
+      <p class="hero-sub"><span class="term" data-term="alerta-visual">Alerta visual</span> en <span class="term" data-term="tiempo-real">tiempo real</span> para tu línea de producción: cada problema se ve, se atiende y queda registrado.</p>
+      <div class="hero-cta">
+        <a class="link" href="#simulador">Pruébalo tú mismo <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </div>
+    </div>
+
+    <button class="video-toggle" id="videoToggle" type="button" aria-label="Pausar video">
+      <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg>
+      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+
+    <div class="intro-ui" aria-hidden="true"><span class="intro-progress"><i id="introBar"></i></span></div>
+    <button class="intro-skip" id="introSkip" type="button">Saltar intro <span aria-hidden="true">›</span></button>
+  </section>
+
+  <main id="contenido">
+
+    <!-- 01 Cómo funciona -->
+    <section class="band band-white" id="como-funciona" aria-labelledby="proceso-title">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="sec-title">
+            <p class="sec-index"><span>01</span><span>Cómo funciona</span></p>
+            <h2 id="proceso-title">Cuatro pasos, segundos de diferencia.</h2>
+          </div>
+          <div class="sec-aside">
+            <p class="lead">Ves el problema, reportas la falla y llega la ayuda. El sistema registra cada paso.</p>
+          </div>
+        </div>
+
+        <div class="steps-scroll">
+          <div class="step-rail" aria-hidden="true">
+            <span class="rail-track"><i id="railFill"></i></span>
+            <ol class="rail-list">
+              <li class="rail-item is-active"><span class="rail-n">1</span><span class="rail-name">Detecta</span></li>
+              <li class="rail-item"><span class="rail-n">2</span><span class="rail-name">Activa</span></li>
+              <li class="rail-item"><span class="rail-n">3</span><span class="rail-name">Alerta</span></li>
+              <li class="rail-item"><span class="rail-n">4</span><span class="rail-name">Atiende</span></li>
+            </ol>
+          </div>
+          <ol class="steps" id="stepsList">
+          <li class="step card reveal">
+            <figure class="media">
+              <img src="assets/img/foto-detecta.webp" width="900" height="900" loading="lazy" decoding="async"
+                   alt="Operadora con lentes de seguridad revisa la carrocería y detecta un defecto de calidad">
+              <span class="photo-tag"><i class="tag-red"></i>Calidad</span>
+            </figure>
+            <div class="step-body">
+              <span class="step-n">01</span>
+              <h3>Detecta</h3>
+              <p class="stepper-sum">El operador ve algo que no está bien en su estación.</p>
+              <p class="stepper-detail">Puede ser una pieza con defecto, material que se acaba o una máquina que se detiene. Lo detecta quien está en el puesto, sin esperar al supervisor.</p>
+            </div>
+          </li>
+          <li class="step card reveal">
+            <figure class="media">
+              <img src="assets/img/foto-activa.webp" width="900" height="900" loading="lazy" decoding="async"
+                   alt="Operador presiona el botón Andon y la torreta se enciende en rojo por calidad">
+              <span class="photo-tag"><i class="tag-red"></i>Andon activado</span>
+            </figure>
+            <div class="step-body">
+              <span class="step-n">02</span>
+              <h3>Activa</h3>
+              <p class="stepper-sum">Toca el botón y la torreta cambia de color.</p>
+              <p class="stepper-detail">El operador elige el tipo de problema: calidad, material o máquina. Cada tipo enciende un color distinto.</p>
+            </div>
+          </li>
+          <li class="step card reveal">
+            <figure class="media">
+              <img src="assets/img/foto-alerta.webp" width="900" height="900" loading="lazy" decoding="async"
+                   alt="Tablero Andon de planta con una estación en rojo entre las demás en verde">
+              <span class="photo-tag"><i class="tag-red"></i>Tablero</span>
+            </figure>
+            <div class="step-body">
+              <span class="step-n">03</span>
+              <h3>Alerta</h3>
+              <p class="stepper-sum">La pantalla de planta y el celular del responsable avisan.</p>
+              <p class="stepper-detail">El aviso llega a quien puede resolverlo, con la estación y el tipo de falla. En el tablero, la estación cambia de color.</p>
+            </div>
+          </li>
+          <li class="step card reveal">
+            <figure class="media">
+              <img src="assets/img/foto-resuelve.webp" width="900" height="900" loading="lazy" decoding="async"
+                   alt="La torreta Andon vuelve a verde tras resolver el problema">
+              <span class="photo-tag"><i class="tag-green"></i>Operación estable</span>
+            </figure>
+            <div class="step-body">
+              <span class="step-n">04</span>
+              <h3>Atiende</h3>
+              <p class="stepper-sum">Se corrige, la luz vuelve a verde y queda registrado.</p>
+              <p class="stepper-detail">El responsable llega a la estación, resuelve y cierra el evento. La línea retoma su ritmo.</p>
+            </div>
+          </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 Qué es: el semáforo de tu línea (une "Qué es" y "Estados") -->
+    <section class="band" id="que-es" aria-labelledby="que-es-title">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="sec-title">
+            <p class="sec-index"><span>02</span><span>Qué es</span></p>
+            <h2 id="que-es-title">El semáforo de tu línea.</h2>
+          </div>
+        </div>
+
+        <div class="states-grid reveal">
+          <div class="tower" role="tablist" aria-label="Estados de la torreta Andon" aria-orientation="vertical">
+            <button class="lamp lamp-red" role="tab" id="tab-red" aria-controls="panel-state" aria-selected="false" data-state="red">
+              <svg class="i" aria-hidden="true"><use href="#i-calidad"/></svg><span class="lamp-name">Rojo</span>
+            </button>
+            <button class="lamp lamp-amber" role="tab" id="tab-amber" aria-controls="panel-state" aria-selected="false" data-state="amber">
+              <svg class="i" aria-hidden="true"><use href="#i-material"/></svg><span class="lamp-name">Ámbar</span>
+            </button>
+            <button class="lamp lamp-blue" role="tab" id="tab-blue" aria-controls="panel-state" aria-selected="false" data-state="blue">
+              <svg class="i" aria-hidden="true"><use href="#i-maquina"/></svg><span class="lamp-name">Azul</span>
+            </button>
+            <button class="lamp lamp-green" role="tab" id="tab-green" aria-controls="panel-state" aria-selected="true" data-state="green">
+              <svg class="i" aria-hidden="true"><use href="#i-ok"/></svg><span class="lamp-name">Verde</span>
+            </button>
+          </div>
+
+          <div class="state-panel media" id="panel-state" role="tabpanel" aria-live="polite" data-state="green">
+            <img id="stateImg" src="assets/img/linea-produccion-andon.webp" width="1280" height="720" loading="lazy" decoding="async"
+                 alt="Estado verde: operación estable, la línea de producción trabaja bajo el tablero Andon">
+            <div class="state-info">
+              <span class="state-tag"><i></i>
+                <svg class="i si si-green" aria-hidden="true"><use href="#i-ok"/></svg>
+                <svg class="i si si-amber" aria-hidden="true"><use href="#i-material"/></svg>
+                <svg class="i si si-red" aria-hidden="true"><use href="#i-calidad"/></svg>
+                <svg class="i si si-blue" aria-hidden="true"><use href="#i-maquina"/></svg>
+                <span id="stateTag">Verde</span></span>
+              <h3 id="stateTitle">Operación estable</h3>
+              <p id="stateWords">La línea opera al ritmo esperado, sin incidencias.</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 03 Simulador: el mismo problema en dos líneas iguales, con y sin Andon -->
+    <section class="band" id="simulador" aria-labelledby="sim-title">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="sec-title">
+            <p class="sec-index"><span>03</span><span>Simulador</span></p>
+            <h2 id="sim-title">Pruébalo tú mismo.</h2>
+          </div>
+          <div class="sec-aside">
+            <p class="lead">Provoca un problema y mira qué pasa en dos líneas iguales: una con Andon y otra sin él.</p>
+          </div>
+        </div>
+
+        <div class="sim reveal" id="sim" role="region" aria-label="Simulador: el mismo problema en una línea con Andon y otra sin Andon">
+          <div class="sim-ctl">
+            <p class="sim-ask" id="simAsk">Elige un problema:</p>
+            <div class="sim-types" id="simTypes" role="group" aria-labelledby="simAsk">
+              <button type="button" data-type="calidad" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-calidad"/></svg>Calidad</button>
+              <button type="button" data-type="material" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-material"/></svg>Material</button>
+              <button type="button" data-type="maquina" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-maquina"/></svg>Máquina</button>
+            </div>
+            <p class="sim-note mono"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><span id="simSpeed">1 s = 1 min de planta</span></p>
+          </div>
+
+          <div class="lanes" id="simLanes"></div>
+
+          <div class="sim-result" id="simResult" tabindex="-1" hidden>
+            <p class="res-head" id="resHead"></p>
+            <div class="res-grid">
+              <div class="res-col">
+                <h3>Tiempo para resolver <span class="mono">min</span></h3>
+                <div class="res-row con"><span>Con Andon</span><span class="res-bar"><i id="rbTimeCon"></i></span><b id="rvTimeCon"></b></div>
+                <div class="res-row sin"><span>Sin Andon</span><span class="res-bar"><i id="rbTimeSin"></i></span><b id="rvTimeSin"></b></div>
+              </div>
+              <div class="res-col">
+                <h3>Piezas perdidas</h3>
+                <div class="res-row con"><span>Con Andon</span><span class="res-bar"><i id="rbLostCon"></i></span><b id="rvLostCon"></b></div>
+                <div class="res-row sin"><span>Sin Andon</span><span class="res-bar"><i id="rbLostSin"></i></span><b id="rvLostSin"></b></div>
+              </div>
+            </div>
+            <p class="res-note" id="resNote"></p>
+            <div class="res-actions">
+              <button class="btn btn-line" id="simAgain" type="button">Probar otro problema</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 Dashboard: pérdidas vs. recuperación (estilos .cst-*) -->
+    <section class="band" id="costo" aria-labelledby="cst-title">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="sec-title">
+            <p class="sec-index"><span>04</span><span>Dashboard</span></p>
+            <h2 id="cst-title">Cada paro cuesta más de lo que parece.</h2>
+          </div>
+          <div class="sec-aside">
+            <p class="lead">Ajusta los valores y calcula el tuyo.</p>
+          </div>
+        </div>
+
+        <div class="cst reveal">
+          <div class="cst-controls card" id="cstForm" role="group" aria-label="Valores de tu planta">
+            <div class="cst-field">
+              <div class="cst-field-top">
+                <label for="cstParos">Paros o llamados por turno</label>
+                <output class="cst-val mono" for="cstParos" id="cstParosOut">15 paros</output>
+              </div>
+              <input type="range" id="cstParos" min="1" max="40" step="1" value="15" data-unit="paros" data-one="paro">
+            </div>
+            <div class="cst-field">
+              <div class="cst-field-top">
+                <label for="cstMin">Minutos que dura cada paro</label>
+                <output class="cst-val mono" for="cstMin" id="cstMinOut">29 min</output>
+              </div>
+              <input type="range" id="cstMin" min="1" max="120" step="1" value="29" data-unit="min">
+            </div>
+            <div class="cst-field">
+              <div class="cst-field-top">
+                <label for="cstEst">Estaciones que se detienen en cadena</label>
+                <output class="cst-val mono" for="cstEst" id="cstEstOut">13 estaciones</output>
+              </div>
+              <input type="range" id="cstEst" min="1" max="30" step="1" value="13" data-unit="estaciones" data-one="estación">
+            </div>
+            <div class="cst-field">
+              <div class="cst-field-top">
+                <label for="cstTurnos">Turnos por día</label>
+                <output class="cst-val mono" for="cstTurnos" id="cstTurnosOut">2 turnos</output>
+              </div>
+              <input type="range" id="cstTurnos" min="1" max="3" step="1" value="2" data-unit="turnos" data-one="turno">
+            </div>
+          </div>
+
+          <div class="cst-dash">
+            <div class="cst-panel cst-loss card">
+              <p class="cst-label mono">Lo que pierdes</p>
+              <p class="cst-big"><span class="cst-num" id="cstDaysLost">0</span><span class="cst-unit mono">días al año</span></p>
+              <div class="cst-grid" id="cstGridLoss" aria-hidden="true"></div>
+              <div class="cst-stat">
+                <span class="cst-stat-n mono" id="cstHoursLost">0</span>
+                <span class="cst-stat-t">horas al año con la línea detenida</span>
+              </div>
+              <div class="cst-chain-wrap">
+                <p class="cst-chain-t mono"><span id="cstChainN">13</span> de 30 estaciones detenidas</p>
+                <div class="cst-chain" id="cstChain" aria-hidden="true"></div>
+              </div>
+            </div>
+            <div class="cst-mid" id="cstMid" aria-live="polite">
+              <span class="cst-mid-t mono">Pierdes</span>
+              <b class="cst-mid-loss mono" id="cstMidLoss">0 d</b>
+              <span class="cst-mid-arrow" aria-hidden="true"><svg class="i"><use href="#i-arrow"/></svg></span>
+              <span class="cst-mid-t mono">Recuperas</span>
+              <b class="cst-mid-gain mono" id="cstMidGain">0 d</b>
+            </div>
+            <div class="cst-panel cst-gain card">
+              <div class="cst-head">
+                <h3 class="cst-title">Si el aviso llegara en segundos y el paro se contuviera</h3>
+                <p class="cst-sub mono">Reducción supuesta del tiempo de paro: 40 %</p>
+              </div>
+              <p class="cst-big"><span class="cst-num" id="cstDaysGain">0</span><span class="cst-unit mono">días que su planta recuperaría al año</span></p>
+              <div class="cst-grid" id="cstGridGain" aria-hidden="true"></div>
+              <div class="cst-stat">
+                <span class="cst-stat-n mono" id="cstHoursGain">0</span>
+                <span class="cst-stat-t">horas recuperadas al año</span>
+              </div>
+            </div>
+          </div>
+
+          <p class="cst-note mono">Estimación con 250 días laborales al año y turnos de 8 horas. El 40 % es un supuesto; el número real se obtiene midiendo cada llamado en su propia planta.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 Dispositivos (pasos en horizontal: al bajar con el scroll, las tarjetas avanzan de lado) -->
+    <section class="band" id="dispositivos" aria-labelledby="dev-title">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="sec-title">
+            <p class="sec-index"><span>05</span><span>Dispositivos</span></p>
+            <h2 id="dev-title">El aviso llega a quien lo atiende.</h2>
+          </div>
+          <div class="sec-aside">
+            <p class="lead">Cuando un operador pide ayuda, el aviso aparece en la pantalla de la planta y también le llega a la persona que lo tiene que resolver, esté donde esté.</p>
+          </div>
+        </div>
+
+        <div class="hscroll" id="devScroll">
+          <div class="hscroll-pin">
+            <div class="hrail" aria-hidden="true">
+              <ol class="hrail-list">
+                <li class="rail-item is-active"><span class="rail-n">1</span><span class="rail-name">Tablero</span></li>
+                <li class="rail-item"><span class="rail-n">2</span><span class="rail-name">Computadora</span></li>
+                <li class="rail-item"><span class="rail-n">3</span><span class="rail-name">Celular</span></li>
+                <li class="rail-item"><span class="rail-n">4</span><span class="rail-name">Reloj</span></li>
+              </ol>
+              <span class="hrail-track"><i></i></span>
+            </div>
+            <div class="hscroll-view">
+              <ol class="hscroll-track">
+                <li class="hcard card">
+                  <figure class="media">
+                    <!-- FOTO 1 (tablero de planta o torreta): reemplaza el <span> de abajo por <img src="assets/img/TU-FOTO.webp" alt="..." loading="lazy" decoding="async"> -->
+                    <span class="dev-empty">Foto: tablero de planta o torreta</span>
+                  </figure>
+                  <div class="step-body">
+                    <span class="step-n">01</span>
+                    <h3>Tablero y torreta</h3>
+                    <p class="stepper-detail">Cuando alguien pide ayuda, la torreta se enciende con el color del problema y el tablero muestra qué estación lo pidió y cuántos minutos lleva esperando.</p>
+                  </div>
+                </li>
+                <li class="hcard card">
+                  <figure class="media">
+                    <!-- FOTO 2 (laptop o PC): reemplaza el <span> de abajo por <img src="assets/img/TU-FOTO.webp" alt="..." loading="lazy" decoding="async"> -->
+                    <span class="dev-empty">Foto: laptop o PC</span>
+                  </figure>
+                  <div class="step-body">
+                    <span class="step-n">02</span>
+                    <h3>Computadora</h3>
+                    <p class="stepper-detail">Desde ahí ve todas las líneas a la vez sin bajar a la planta, y consulta cuántas fallas hubo y cuánto tardaron en resolverse.</p>
+                  </div>
+                </li>
+                <li class="hcard card">
+                  <figure class="media">
+                    <!-- FOTO 3 (celular): reemplaza el <span> de abajo por <img src="assets/img/TU-FOTO.webp" alt="..." loading="lazy" decoding="async"> -->
+                    <span class="dev-empty">Foto: celular</span>
+                  </figure>
+                  <div class="step-body">
+                    <span class="step-n">03</span>
+                    <h3>Celular</h3>
+                    <p class="stepper-detail">Le llega una notificación con la estación y el tipo de problema, aunque esté en otra área de la planta.</p>
+                  </div>
+                </li>
+                <li class="hcard card">
+                  <figure class="media">
+                    <!-- FOTO 4 (smartwatch): reemplaza el <span> de abajo por <img src="assets/img/TU-FOTO.webp" alt="..." loading="lazy" decoding="async"> -->
+                    <span class="dev-empty">Foto: smartwatch</span>
+                  </figure>
+                  <div class="step-body">
+                    <span class="step-n">04</span>
+                    <h3>Reloj</h3>
+                    <p class="stepper-detail">Vibra cuando hay un aviso. Con un toque, el técnico acepta el llamado y los demás saben que alguien ya va en camino.</p>
+                  </div>
+                </li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 Industrias -->
+    <section class="band band-white" id="industrias" aria-labelledby="ind-title">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="sec-title">
+            <p class="sec-index"><span>06</span><span>Industrias</span></p>
+            <h2 id="ind-title">Para industrias sin margen de error.</h2>
+          </div>
+          <div class="sec-aside">
+            <p class="lead">Cambia el producto; los cuatro colores se entienden igual. Elige tu industria.</p>
+          </div>
+        </div>
+
+        <div class="ind reveal">
+          <div class="ind-tabs" role="tablist" aria-label="Industrias" aria-orientation="vertical">
+            <button role="tab" id="it-auto" aria-controls="ind-show" aria-selected="true"><svg class="i" aria-hidden="true"><use href="#i-car"/></svg>Automotriz</button>
+            <button role="tab" id="it-elec" aria-controls="ind-show" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Electrónica</button>
+            <button role="tab" id="it-food" aria-controls="ind-show" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-food"/></svg>Alimentos</button>
+            <button role="tab" id="it-pharma" aria-controls="ind-show" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-pill"/></svg>Farmacéutica</button>
+            <button role="tab" id="it-metal" aria-controls="ind-show" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-nut"/></svg>Metalmecánica</button>
+            <button role="tab" id="it-log" aria-controls="ind-show" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-truck"/></svg>Logística y almacén</button>
+          </div>
+
+          <!-- Panel que cambia solo: imagen por industria y color.
+               Imágenes en assets/img/industrias/<industria>-<color>.webp (1280x720) -->
+          <div class="ind-show" id="ind-show" role="tabpanel" aria-labelledby="it-auto" data-state="green">
+            <figure class="media ind-media" id="indMedia">
+              <img id="indImg" src="assets/img/industrias/auto-verde.webp" width="1280" height="720" decoding="async"
+                   alt="Automotriz, estado verde: La carrocería avanza a su ritmo.">
+              <span class="ind-missing" id="indMissing">Imagen pendiente: auto-verde.webp</span>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 07 Cierre -->
+    <section class="band dark" id="contacto" aria-labelledby="cta-title">
+      <div class="wrap closing">
+        <div class="closing-main reveal">
+          <p class="sec-index"><span>07</span><span>Siguiente paso</span></p>
+          <h2 id="cta-title">Construyamos la siguiente etapa juntos.</h2>
+          <p class="lead">Primero entendemos tu línea. Después te mostramos una demostración aplicada a tu planta.</p>
+          <!-- Cambia el destino por tu correo o formulario: mailto:tu-correo?subject=... -->
+          <a class="btn btn-light" href="mailto:?subject=Quiero%20ver%20una%20demo%20del%20Sistema%20Andon">Quiero ver una demo</a>
+        </div>
+        <ol class="next reveal">
+          <li><span class="next-n">01</span><div><b>Escuchar y entender tu línea</b><span>Una conversación sobre tu operación actual.</span></div></li>
+          <li><span class="next-n">02</span><div><b>Compartir lo que hemos desarrollado</b><span>Casos y soluciones que ya funcionan.</span></div></li>
+          <li><span class="next-n">03</span><div><b>Identificar oportunidades en conjunto</b><span>Dónde el Andon aporta más valor.</span></div></li>
+          <li><span class="next-n">04</span><div><b>Explorar una demostración aplicada a tu planta</b><span>Con tus estaciones y tus alertas.</span></div></li>
+        </ol>
+      </div>
+    </section>
+    <!-- Clientes -->
+    <section class="clients" aria-labelledby="clients-title">
+      <div class="wrap clients-inner">
+        <p class="clients-title" id="clients-title">Empresas con las que hemos trabajado</p>
+        <div class="marquee">
+          <ul class="marquee-track" id="marqueeTrack">
+            <li class="client client-sq client-nissan"><img src="assets/img/clientes/nissan-white.svg" alt="NISSAN" decoding="async"></li>
+            <li class="client client-sq"><img src="assets/img/clientes/volkswagen-white.svg" alt="Volkswagen" decoding="async"></li>
+            <li class="client"><img src="assets/img/clientes/mercadolibre-white.svg" alt="Mercado Libre" decoding="async"></li>
+            <li class="client client-pill"><img src="assets/img/clientes/compas.png" alt="COMPAS" decoding="async"></li>
+            <li class="client"><img src="assets/img/clientes/sumitomo-white.svg" alt="Sumitomo" decoding="async"></li>
+            <li class="client"><img src="assets/img/clientes/cooperstandard-white.svg" alt="Cooper Standard" decoding="async"></li>
+            <li class="client"><img src="assets/img/clientes/exedy-white.svg" alt="EXEDY" decoding="async"></li>
+            <li class="client client-wide"><img src="assets/img/clientes/minth-white.png" alt="Minth Group" decoding="async"></li>
+            <li class="client"><img src="assets/img/clientes/gohsyu.png" alt="Gohsyu" decoding="async"></li>
+            <li class="client client-sq"><img src="assets/img/clientes/xinquan-white.png" alt="Xinquan" decoding="async"><span class="client-name" aria-hidden="true">Xinquan</span></li>
+            <li class="client"><img src="assets/img/clientes/vianney-white.png" alt="Vianney" decoding="async"></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+
+  <!-- Definiciones para los tooltips (el glosario visible se eliminó) -->
+  <ul class="gloss-data" hidden>
+    <li><button class="flip" type="button" aria-pressed="false" data-term="jidoka"><span class="flip-front">Jidoka</span><span class="flip-back">Detenerse en cuanto algo sale mal, como una cafetera que se apaga sola si se queda sin agua.</span></button></li>
+    <li><button class="flip" type="button" aria-pressed="false" data-term="lean"><span class="flip-front">Lean</span><span class="flip-back">Producir sin desperdicio, como ordenar tu cocina para no buscar nada al cocinar.</span></button></li>
+    <li><button class="flip" type="button" aria-pressed="false" data-term="kaizen"><span class="flip-front">Kaizen</span><span class="flip-back">Mejorar un poco cada día, como ahorrar algo cada semana.</span></button></li>
+    <li><button class="flip" type="button" aria-pressed="false" data-term="oee"><span class="flip-front">OEE</span><span class="flip-back">Qué tan bien aprovechas tu línea en un solo %, como la calificación final de un examen.</span></button></li>
+    <li><button class="flip" type="button" aria-pressed="false" data-term="paro"><span class="flip-front">Paro de línea</span><span class="flip-back">Cuando la producción se detiene, como un embotellamiento en la carretera.</span></button></li>
+    <li><button class="flip" type="button" aria-pressed="false" data-term="trazabilidad"><span class="flip-front">Trazabilidad</span><span class="flip-back">Saber qué pasó, cuándo y quién lo atendió, como el rastreo de un paquete.</span></button></li>
+    <li><button class="flip" type="button" aria-pressed="false" data-term="tiempo-real"><span class="flip-front">Tiempo real</span><span class="flip-back">Te enteras en el momento en que pasa, como una notificación en tu celular.</span></button></li>
+    <li><button class="flip" type="button" aria-pressed="false" data-term="alerta-visual"><span class="flip-front">Alerta visual</span><span class="flip-back">Un aviso que se ve, no que se grita, como las luces de un semáforo.</span></button></li>
+  </ul>
+  <div class="tip" id="tip" role="tooltip" hidden></div>
+
+  <script src="assets/js/main.js" defer></script>
+  <script src="assets/js/simulador.js" defer></script>
+</body>
+</html>
